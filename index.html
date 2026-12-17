@@ -1,1 +1,494 @@
+<!doctype html>
+<html lang="si">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Post Box</title>
+<style>
+:root{--bg:#f3f4f6;--card:#fff;--tx:#111827;--mu:#6b7280;--bd:#e5e7eb;--ac:#2563eb;--ok:#15803d;--bad:#b91c1c}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#1a1d23;--tx:#e5e7eb;--mu:#9ca3af;--bd:#2d313a;--ac:#3b82f6;--ok:#16a34a;--bad:#dc2626}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,"Noto Sans Sinhala",sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--bd);padding:10px 16px;display:flex;gap:8px;align-items:center}
+header b{flex:1;font-size:17px}
+main{max-width:720px;margin:auto;padding:12px 16px 90px}
+button,select,input,textarea{font:inherit;color:inherit;border:1px solid var(--bd);border-radius:9px;background:var(--card);padding:9px 12px}
+button{cursor:pointer;font-weight:600}
+button:disabled{opacity:.5}
+.pri{background:var(--ac);border-color:var(--ac);color:#fff}
+.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.bad{color:var(--bad)}
+input,textarea,select{width:100%}
+input[type=checkbox]{width:auto}
+textarea{resize:vertical;min-height:76px}
+.box{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.row>button{flex:1}
+.item{display:flex;gap:10px}
+.item img{width:92px;height:92px;object-fit:cover;border-radius:8px;border:1px solid var(--bd);flex:none;background:var(--bg)}
+.desc{white-space:pre-wrap;overflow-wrap:anywhere;max-height:92px;overflow:auto;flex:1;min-width:0}
+.used{opacity:.55}
+.mu{color:var(--mu);font-size:13px}
+#toast{position:fixed;left:16px;right:16px;bottom:18px;max-width:500px;margin:auto;background:#111827;color:#fff;padding:12px 14px;border-radius:10px;display:none;z-index:9;text-align:center}
+.tabs{display:flex;gap:8px;margin-bottom:12px}.tabs button{flex:1}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><b id="title">📦 Post Box</b><button id="refresh">🔄</button><button id="mode">⚙️ Dashboard</button></header>
+<main>
 
+<section id="view">
+  <div class="box">
+    <select id="vcat"></select>
+    <div class="row">
+      <label class="mu"><input type="checkbox" id="hideUsed"> පාවිච්චි කරපු ඒවා හංගන්න</label>
+      <span class="mu" id="count" style="margin-left:auto"></span>
+    </div>
+  </div>
+  <div id="list"></div>
+</section>
+
+<section id="admin" hidden>
+  <div class="box" id="login">
+    <b>GitHub එකට සම්බන්ධ වෙන්න</b>
+    <p class="mu">මේක කරන්න ඕන ඔයා upload කරන device එකේ විතරයි, එක පාරයි.</p>
+    <input id="owner" placeholder="GitHub username" autocapitalize="off">
+    <div class="row"><input id="repo" placeholder="Repository නම" autocapitalize="off"></div>
+    <div class="row"><input id="token" type="password" placeholder="Token (github_pat_...)"></div>
+    <div class="row"><button class="pri" id="connect">Connect</button></div>
+  </div>
+
+  <div id="dash" hidden>
+    <div class="tabs">
+      <button data-tab="up">⬆️ Upload</button>
+      <button data-tab="manage">🗂️ Items</button>
+      <button data-tab="cats">🏷️ Category</button>
+    </div>
+
+    <div data-pane="up">
+      <div class="box">
+        <label>Category (අලුතින් තෝරන images වලට)</label>
+        <select id="ucat"></select>
+        <div class="row"><label class="mu">Image size</label>
+          <select id="size"><option value="1600">සාමාන්‍ය (නිර්දේශිතයි)</option><option value="1080">පොඩි (ඉඩ ඉතිරි)</option><option value="0">Original</option></select></div>
+        <div class="row"><input type="file" id="files" accept="image/*" multiple></div>
+      </div>
+      <div id="queue"></div>
+      <div class="box" id="upbar" hidden>
+        <div class="mu" id="progress"></div>
+        <div class="row"><button class="pri" id="upload">Upload</button></div>
+      </div>
+    </div>
+
+    <div data-pane="manage" hidden>
+      <div class="box">
+        <select id="mcat"></select>
+        <div class="row">
+          <button class="bad" id="delOld">දින 7කට වඩා පරණ ඒවා මකන්න</button>
+          <button class="bad" id="delAll">පේන ඔක්කොම මකන්න</button>
+        </div>
+      </div>
+      <div id="mlist"></div>
+    </div>
+
+    <div data-pane="cats" hidden>
+      <div class="box">
+        <input id="newcat" placeholder="අලුත් category නම">
+        <div class="row"><button class="pri" id="addcat">එකතු කරන්න</button></div>
+      </div>
+      <div id="catlist"></div>
+      <div class="box"><button class="bad" id="logout">මේ device එකෙන් Logout</button></div>
+    </div>
+  </div>
+</section>
+</main>
+<div id="toast"></div>
+
+<script>
+"use strict";
+const BRANCH = "data";
+const $ = s => document.querySelector(s);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("pb:" + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("pb:" + k, JSON.stringify(v)); } catch {} }
+};
+const el = (tag, props = {}, ...kids) => {
+  const n = Object.assign(document.createElement(tag), props);
+  n.append(...kids);
+  return n;
+};
+let toastTimer;
+function toast(msg, ms = 2500) {
+  const t = $("#toast");
+  t.textContent = msg; t.style.display = "block";
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.style.display = "none", ms);
+}
+
+/* ---------- repo detection ---------- */
+function detectRepo() {
+  const m = location.hostname.match(/^(.+)\.github\.io$/i);
+  if (!m) return store.get("repo", { owner: "", repo: "" });
+  const first = location.pathname.split("/")[1];
+  return { owner: m[1], repo: first && !first.includes(".html") ? first : location.hostname };
+}
+let R = detectRepo();
+let token = store.get("token", "");
+let data = { categories: [], items: [] };
+let headSha = null;
+
+/* ---------- GitHub API ---------- */
+async function gh(path, opts = {}) {
+  const headers = { Accept: opts.accept || "application/vnd.github+json" };
+  if (token) headers.Authorization = "Bearer " + token;
+  const res = await fetch(`https://api.github.com/repos/${R.owner}/${R.repo}${path}`, {
+    method: opts.method || "GET", headers, cache: "no-store",
+    body: opts.body ? JSON.stringify(opts.body) : undefined
+  });
+  if (!res.ok) {
+    const e = new Error((await res.json().catch(() => ({}))).message || res.statusText);
+    e.status = res.status;
+    throw e;
+  }
+  return res.json();
+}
+const rawUrl = (path, ref) => `https://raw.githubusercontent.com/${R.owner}/${R.repo}/${ref || headSha || BRANCH}/${path}`;
+
+async function getHead() {
+  try { return (await gh("/git/ref/heads/" + BRANCH)).object.sha; }
+  catch (e) { if (e.status === 404 || e.status === 409) return null; throw e; }
+}
+async function readData(sha) {
+  if (!sha) return { categories: [], items: [] };
+  if (token) return gh("/contents/data.json?ref=" + sha, { accept: "application/vnd.github.raw+json" });
+  const res = await fetch(rawUrl("data.json", sha));
+  if (!res.ok) throw new Error("data.json " + res.status);
+  return res.json();
+}
+async function load() {
+  if (!R.owner || !R.repo) return;
+  try {
+    headSha = await getHead();
+    data = await readData(headSha);
+  } catch (e) {
+    // API limit එක ඉවර වුණොත් raw file එකෙන් කියවනවා (මිනිත්තු 5ක් පමණ පරණ විය හැක)
+    try {
+      headSha = null;
+      const res = await fetch(rawUrl("data.json", BRANCH), { cache: "no-store" });
+      if (!res.ok) throw e;
+      data = await res.json();
+    } catch { toast("Data load වුණේ නෑ: " + e.message, 6000); }
+  }
+  render();
+}
+
+/* එක commit එකකින් data.json + images වෙනස් කරනවා */
+async function commit(message, change, files = [], removed = [], clean = false) {
+  const blobs = [];
+  for (const f of files) {
+    const b = await gh("/git/blobs", { method: "POST", body: { content: f.base64, encoding: "base64" } });
+    blobs.push({ path: f.path, mode: "100644", type: "blob", sha: b.sha });
+  }
+  for (let attempt = 0; ; attempt++) {
+    const parent = await getHead();
+    const next = await readData(parent);
+    change(next);
+    const tree = [...blobs,
+      { path: "data.json", mode: "100644", type: "blob", content: JSON.stringify(next) },
+      ...removed.map(path => ({ path, mode: "100644", type: "blob", sha: null }))];
+    const base = parent ? (await gh("/git/commits/" + parent)).tree.sha : undefined;
+    const t = await gh("/git/trees", { method: "POST", body: { base_tree: base, tree } });
+    // clean = history එක අයින් කරනවා, මකපු images repo එකේ ඉඩ නොගන්න
+    const c = await gh("/git/commits", { method: "POST",
+      body: { message, tree: t.sha, parents: parent && !clean ? [parent] : [] } });
+    try {
+      if (parent) await gh("/git/refs/heads/" + BRANCH, { method: "PATCH", body: { sha: c.sha, force: clean } });
+      else await gh("/git/refs", { method: "POST", body: { ref: "refs/heads/" + BRANCH, sha: c.sha } });
+      headSha = c.sha; data = next;
+      return;
+    } catch (e) { if (attempt >= 2 || e.status !== 422) throw e; }
+  }
+}
+
+/* ---------- phone actions ---------- */
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); }
+  catch {
+    const a = el("textarea", { value: text });
+    document.body.append(a); a.select();
+    const ok = document.execCommand("copy"); a.remove();
+    if (!ok) throw new Error("copy failed");
+  }
+}
+async function getBlob(item) {
+  const res = await fetch(rawUrl(item.img));
+  if (!res.ok) throw new Error("Image load වුණේ නෑ");
+  const b = await res.blob();
+  const ext = item.img.split(".").pop();
+  return new Blob([b], { type: "image/" + (ext === "jpg" ? "jpeg" : ext) });
+}
+async function toPng(blob) {
+  const bmp = await createImageBitmap(blob);
+  const c = el("canvas", { width: bmp.width, height: bmp.height });
+  c.getContext("2d").drawImage(bmp, 0, 0);
+  return new Promise(r => c.toBlob(r, "image/png"));
+}
+const actions = {
+  async text(i) { await copyText(i.desc); toast("✅ Description copy වුණා"); },
+  async image(i) {
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": getBlob(i).then(toPng) })]);
+    toast("✅ Image copy වුණා");
+  },
+  async download(i) {
+    const url = URL.createObjectURL(await getBlob(i));
+    el("a", { href: url, download: i.img.split("/").pop() }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+    toast("⬇️ Download වෙනවා");
+  },
+  async share(i) {
+    const blob = await getBlob(i);
+    const file = new File([blob], i.img.split("/").pop(), { type: blob.type });
+    if (!navigator.canShare || !navigator.canShare({ files: [file] })) throw new Error("මේ browser එකේ Share වැඩ නෑ");
+    // සමහර apps share වලදී text එක අතහරිනවා, ඒ නිසා copy එකකුත් කරනවා
+    await copyText(i.desc).catch(() => {});
+    await navigator.share({ files: [file], text: i.desc });
+  }
+};
+
+/* ---------- viewer ---------- */
+const catName = id => (data.categories.find(c => c.id === id) || {}).name || "?";
+function fillSelect(sel, value, allLabel) {
+  sel.replaceChildren();
+  if (allLabel) sel.append(el("option", { value: "", textContent: allLabel }));
+  for (const c of data.categories) {
+    const n = data.items.filter(i => i.cat === c.id).length;
+    sel.append(el("option", { value: c.id, textContent: `${c.name} (${n})` }));
+  }
+  if ([...sel.options].some(o => o.value === value)) sel.value = value;
+}
+let myCat = new URLSearchParams(location.search).get("cat") || store.get("cat", "");
+function renderView() {
+  fillSelect($("#vcat"), myCat);
+  const cat = $("#vcat").value;
+  const used = new Set(store.get("used", []));
+  const hide = $("#hideUsed").checked;
+  const all = data.items.filter(i => i.cat === cat);
+  const items = all.filter(i => !hide || !used.has(i.id)).sort((a, b) => b.ts - a.ts);
+  $("#count").textContent = `ඉතිරි ${all.filter(i => !used.has(i.id)).length} / ${all.length}`;
+  $("#title").textContent = "📦 " + (cat ? catName(cat) : "Post Box");
+  $("#list").replaceChildren(...items.map(i => {
+    const card = el("div", { className: "box" + (used.has(i.id) ? " used" : "") });
+    const mark = el("button", { textContent: used.has(i.id) ? "↩️ ආපහු ගන්න" : "✔️ ඉවරයි" });
+    mark.onclick = () => {
+      const s = new Set(store.get("used", []));
+      s.has(i.id) ? s.delete(i.id) : s.add(i.id);
+      store.set("used", [...s]); renderView();
+    };
+    const btn = (label, action, cls = "") => {
+      const b = el("button", { textContent: label, className: cls });
+      b.onclick = async () => {
+        b.disabled = true;
+        try { await actions[action](i); b.classList.add("ok"); }
+        catch (e) { if (e.name !== "AbortError") toast("❌ " + e.message + (action === "image" ? " — Download හෝ Share භාවිතා කරන්න" : ""), 5000); }
+        b.disabled = false;
+      };
+      return b;
+    };
+    card.append(
+      el("div", { className: "item" },
+        el("img", { src: rawUrl(i.img), loading: "lazy", alt: "" }),
+        el("div", { className: "desc", textContent: i.desc })),
+      el("div", { className: "row" }, btn("📋 Text", "text", "pri"), btn("🖼️ Image", "image", "pri")),
+      el("div", { className: "row" }, btn("⬇️ Download", "download"), btn("📤 Share", "share"), mark));
+    return card;
+  }));
+  if (!items.length) $("#list").append(el("div", { className: "box mu",
+    textContent: data.categories.length ? "මේ category එකේ දැනට කිසිවක් නෑ." : "තවම data නෑ. ⚙️ Dashboard එකෙන් පටන් ගන්න." }));
+}
+
+/* ---------- dashboard ---------- */
+let queue = [], busy = false;
+
+async function prepare(file, max) {
+  let blob = file, ext = (file.type.split("/")[1] || "jpg").replace("jpeg", "jpg");
+  if (max) {
+    const bmp = await createImageBitmap(file);
+    const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    const c = el("canvas", { width: Math.round(bmp.width * k), height: Math.round(bmp.height * k) });
+    const g = c.getContext("2d");
+    g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(bmp, 0, 0, c.width, c.height);
+    blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.85));
+    ext = "jpg";
+  }
+  const url = await new Promise((ok, no) => {
+    const f = new FileReader();
+    f.onload = () => ok(f.result); f.onerror = no; f.readAsDataURL(blob);
+  });
+  return { base64: url.split(",")[1], ext };
+}
+function renderQueue() {
+  $("#queue").replaceChildren(...queue.map((q, n) => {
+    const sel = el("select"); fillSelect(sel, q.cat); q.cat = sel.value;
+    sel.onchange = () => q.cat = sel.value;
+    const ta = el("textarea", { value: q.desc, placeholder: `${n + 1}. Description එක paste කරන්න` });
+    ta.oninput = () => q.desc = ta.value;
+    const rm = el("button", { textContent: "✖ අයින් කරන්න", className: "bad" });
+    rm.onclick = () => { if (busy) return; queue.splice(n, 1); renderQueue(); };
+    return el("div", { className: "box" },
+      el("div", { className: "item" }, el("img", { src: q.preview, alt: "" }), ta),
+      el("div", { className: "row" }, sel),
+      el("div", { className: "row" }, rm));
+  }));
+  $("#upbar").hidden = !queue.length;
+  $("#upload").textContent = `⬆️ ${queue.length}ක් Upload කරන්න`;
+}
+$("#files").onchange = e => {
+  if (!data.categories.length) { toast("මුලින්ම category එකක් හදන්න"); e.target.value = ""; return; }
+  for (const file of e.target.files)
+    queue.push({ file, preview: URL.createObjectURL(file), desc: "", cat: $("#ucat").value });
+  e.target.value = "";
+  renderQueue();
+};
+$("#upload").onclick = async () => {
+  if (busy || !queue.length) return;
+  if (queue.some(q => !q.desc.trim()) && !confirm("සමහර ඒවට description නෑ. එහෙමම upload කරන්නද?")) return;
+  busy = true; $("#upload").disabled = true;
+  try {
+    // 10 බැගින් save කරනවා, මැදදී internet ගියත් කලින් ඒවා ඉතිරි වෙනවා
+    const total = queue.length; let done = 0;
+    while (queue.length) {
+      const batch = queue.slice(0, 10), files = [], items = [];
+      for (const q of batch) {
+        $("#progress").textContent = `Upload වෙනවා… ${done + files.length + 1} / ${total} (page එක close කරන්න එපා)`;
+        const p = await prepare(q.file, +$("#size").value);
+        const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+        const path = `images/${id}.${p.ext}`;
+        files.push({ path, base64: p.base64 });
+        items.push({ id, cat: q.cat, desc: q.desc.trim(), img: path, ts: Date.now() });
+      }
+      await commit(`add ${items.length}`, d => d.items.push(...items), files);
+      batch.forEach(q => URL.revokeObjectURL(q.preview));
+      queue = queue.slice(batch.length); done += batch.length;
+      renderQueue();
+    }
+    toast("✅ ඔක්කොම upload වුණා", 4000);
+  } catch (e) { toast("❌ " + e.message + " — ඉතිරි ඒවා ආපහු Upload කරන්න", 8000); }
+  busy = false; $("#upload").disabled = false; $("#progress").textContent = "";
+  render();
+};
+
+const shown = () => data.items.filter(i => !$("#mcat").value || i.cat === $("#mcat").value);
+async function run(job, okMsg) {
+  if (busy) return toast("තව වැඩක් වෙනවා, පොඩ්ඩක් ඉන්න");
+  busy = true; toast("Save වෙනවා…", 60000);
+  try { await job(); toast(okMsg); } catch (e) { toast("❌ " + e.message, 6000); }
+  busy = false; render();
+}
+function remove(items, question) {
+  if (!items.length) return toast("මකන්න දෙයක් නෑ");
+  if (!confirm(question || `${items.length}ක් මකන්නද?`)) return;
+  const ids = new Set(items.map(i => i.id));
+  run(() => commit("delete", d => d.items = d.items.filter(i => !ids.has(i.id)), [], items.map(i => i.img), true), "🗑️ මැකුවා");
+}
+$("#delOld").onclick = () => remove(shown().filter(i => i.ts < Date.now() - 7 * 864e5));
+$("#delAll").onclick = () => remove(shown());
+
+function renderManage() {
+  fillSelect($("#mcat"), $("#mcat").value, "සියලු category");
+  $("#mlist").replaceChildren(...shown().sort((a, b) => b.ts - a.ts).map(i => {
+    const ta = el("textarea", { value: i.desc });
+    const save = el("button", { textContent: "💾 Save" });
+    save.onclick = () => run(() => commit("edit", d => d.items.forEach(x => { if (x.id === i.id) x.desc = ta.value.trim(); })), "✅ Save වුණා");
+    const del = el("button", { textContent: "🗑️ මකන්න", className: "bad" });
+    del.onclick = () => remove([i]);
+    return el("div", { className: "box" },
+      el("div", { className: "item" }, el("img", { src: rawUrl(i.img), loading: "lazy", alt: "" }), ta),
+      el("div", { className: "mu", textContent: `${catName(i.cat)} · ${new Date(i.ts).toLocaleString()}` }),
+      el("div", { className: "row" }, save, del));
+  }));
+}
+
+function renderCats() {
+  $("#catlist").replaceChildren(...data.categories.map(c => {
+    const link = `${location.origin}${location.pathname}?cat=${c.id}`;
+    const copy = el("button", { textContent: "🔗 Phone link copy" });
+    copy.onclick = () => copyText(link).then(() => toast("✅ Link copy වුණා"));
+    const ren = el("button", { textContent: "✏️ නම" });
+    ren.onclick = () => {
+      const name = (prompt("අලුත් නම", c.name) || "").trim();
+      if (name) run(() => commit("rename", d => d.categories.forEach(x => { if (x.id === c.id) x.name = name; })), "✅ Save වුණා");
+    };
+    const del = el("button", { textContent: "🗑️", className: "bad" });
+    del.onclick = () => {
+      const items = data.items.filter(i => i.cat === c.id);
+      if (!confirm(`"${c.name}" සහ එහි items ${items.length} මකන්නද?`)) return;
+      run(() => commit("delete category", d => {
+        d.categories = d.categories.filter(x => x.id !== c.id);
+        d.items = d.items.filter(x => x.cat !== c.id);
+      }, [], items.map(i => i.img), true), "🗑️ මැකුවා");
+    };
+    return el("div", { className: "box" }, el("b", { textContent: c.name }), el("div", { className: "row" }, copy, ren, del));
+  }));
+}
+$("#addcat").onclick = () => {
+  const name = $("#newcat").value.trim();
+  if (!name) return;
+  const id = "c" + Date.now().toString(36);
+  run(async () => {
+    await commit("add category", d => d.categories.push({ id, name }));
+    $("#newcat").value = "";
+  }, "✅ Category එක හැදුවා");
+};
+
+/* ---------- navigation ---------- */
+function render() {
+  renderView();
+  $("#login").hidden = !!token;
+  $("#dash").hidden = !token;
+  if (token) {
+    fillSelect($("#ucat"), $("#ucat").value);
+    renderQueue(); renderManage(); renderCats();
+  }
+}
+$("#connect").onclick = async () => {
+  R = { owner: $("#owner").value.trim(), repo: $("#repo").value.trim() };
+  token = $("#token").value.trim();
+  if (!R.owner || !R.repo || !token) { token = ""; return toast("කොටු 3ම පුරවන්න"); }
+  try {
+    const info = await gh("");
+    if (!info.permissions || !info.permissions.push) throw new Error("Token එකට write permission නෑ");
+    store.set("repo", R); store.set("token", token);
+    $("#token").value = "";
+    toast("✅ Connect වුණා");
+    load();
+  } catch (e) { token = ""; toast("❌ " + e.message, 6000); }
+};
+$("#logout").onclick = () => { token = ""; store.set("token", ""); render(); };
+$("#mode").onclick = () => {
+  const toAdmin = $("#admin").hidden;
+  $("#admin").hidden = !toAdmin; $("#view").hidden = toAdmin;
+  $("#mode").textContent = toAdmin ? "📱 Phone view" : "⚙️ Dashboard";
+  render();
+};
+document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => {
+  document.querySelectorAll("[data-pane]").forEach(p => p.hidden = p.dataset.pane !== b.dataset.tab);
+  document.querySelectorAll("[data-tab]").forEach(x => x.classList.toggle("pri", x === b));
+});
+document.querySelector('[data-tab="up"]').classList.add("pri");
+$("#vcat").onchange = e => { myCat = e.target.value; store.set("cat", myCat); renderView(); };
+$("#mcat").onchange = renderManage;
+$("#hideUsed").checked = store.get("hide", false);
+$("#hideUsed").onchange = e => { store.set("hide", e.target.checked); renderView(); };
+$("#refresh").onclick = () => load().then(() => toast("🔄 Update වුණා"));
+window.onbeforeunload = () => (queue.length || busy) ? true : undefined;
+
+if (myCat) store.set("cat", myCat);
+$("#owner").value = R.owner; $("#repo").value = R.repo;
+render();
+load();
+</script>
+</body>
+</html>
