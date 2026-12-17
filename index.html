@@ -33,6 +33,42 @@ textarea{resize:vertical;min-height:76px}
 #toast{position:fixed;left:16px;right:16px;bottom:18px;max-width:500px;margin:auto;background:#111827;color:#fff;padding:12px 14px;border-radius:10px;display:none;z-index:9;text-align:center}
 .tabs{display:flex;gap:8px;margin-bottom:12px}.tabs button{flex:1}
 [hidden]{display:none!important}
+.no{display:inline-block;min-width:34px;text-align:center;font-weight:800;font-size:15px;color:#fff;background:#111827;border:1px solid #6b7280;border-radius:20px;padding:1px 9px}
+.thumb{position:relative;flex:none;align-self:flex-start}.thumb .no{position:absolute;left:4px;top:4px}
+
+/* ===== dashboard ===== */
+body.adm{background:radial-gradient(900px 500px at 0% 0%,#6366f133,transparent),radial-gradient(900px 600px at 100% 20%,#ec489933,transparent),var(--bg);background-attachment:fixed}
+body.adm main{max-width:1100px}
+body.adm header{background:linear-gradient(110deg,#4f46e5,#9333ea,#db2777,#4f46e5);background-size:300% 100%;animation:flow 12s linear infinite;color:#fff;border:0}
+body.adm header button{background:#ffffff22;border-color:#ffffff55}
+#admin .box{border-radius:18px;box-shadow:0 8px 28px #0000001a;animation:rise .45s both}
+#admin button{transition:transform .15s,box-shadow .15s,filter .15s}
+#admin button:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 6px 16px #0003}
+#admin button:active{transform:scale(.96)}
+#admin .pri{background:linear-gradient(120deg,#4f46e5,#9333ea,#db2777);border:0}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}
+.stat{border-radius:18px;padding:14px;color:#fff;animation:rise .5s both;box-shadow:0 8px 22px #0002}
+.stat b{display:block;font-size:28px}.stat span{font-size:12px;opacity:.92}
+.stat:nth-child(1){background:linear-gradient(135deg,#4f46e5,#06b6d4)}
+.stat:nth-child(2){background:linear-gradient(135deg,#059669,#84cc16);animation-delay:.08s}
+.stat:nth-child(3){background:linear-gradient(135deg,#ea580c,#f59e0b);animation-delay:.16s}
+.stat:nth-child(4){background:linear-gradient(135deg,#9333ea,#db2777);animation-delay:.24s}
+#drop{display:block;text-align:center;border:2px dashed #8b5cf6;border-radius:16px;padding:26px 12px;margin-top:10px;cursor:pointer;background:#8b5cf612;transition:.2s}
+#drop i{display:block;font-size:44px;font-style:normal;animation:bob 2s ease-in-out infinite}
+#drop:hover,body.dragging #drop{background:#8b5cf633;transform:scale(1.015);box-shadow:0 0 0 6px #8b5cf626}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-bottom:12px}
+.grid>.box{margin:0}
+.bar{height:10px;border-radius:9px;background:var(--bd);overflow:hidden;margin-top:6px}
+.bar div{height:100%;width:0;background:linear-gradient(90deg,#4f46e5,#db2777,#f59e0b);transition:width .4s}
+.sticky{position:sticky;bottom:10px;z-index:4}
+.dirty{outline:2px solid #f59e0b}
+.new{outline:2px solid #22c55e}
+h3{margin:18px 0 10px}
+@keyframes rise{from{opacity:0;transform:translateY(16px) scale(.97)}}
+@keyframes flow{to{background-position:300% 0}}
+@keyframes bob{50%{transform:translateY(-8px)}}
+@media(max-width:600px){.stats{grid-template-columns:repeat(2,1fr)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -61,36 +97,44 @@ textarea{resize:vertical;min-height:76px}
   </div>
 
   <div id="dash" hidden>
+    <div class="stats">
+      <div class="stat"><b id="sAll">0</b><span>📸 මුළු items</span></div>
+      <div class="stat"><b id="sToday">0</b><span>🚀 අද upload කළ</span></div>
+      <div class="stat"><b id="sEmpty">0</b><span>✍️ Description නැති</span></div>
+      <div class="stat"><b id="sCats">0</b><span>🏷️ Categories</span></div>
+    </div>
     <div class="tabs">
-      <button data-tab="up">⬆️ Upload</button>
-      <button data-tab="manage">🗂️ Items</button>
+      <button data-tab="up">⬆️ Upload සහ Items</button>
       <button data-tab="cats">🏷️ Category</button>
     </div>
 
     <div data-pane="up">
       <div class="box">
-        <label>Category (අලුතින් තෝරන images වලට)</label>
+        <label>Category (අලුතින් දාන images වලට)</label>
         <select id="ucat"></select>
-        <div class="row"><label class="mu">Image size</label>
-          <select id="size"><option value="1600">සාමාන්‍ය (නිර්දේශිතයි)</option><option value="1080">පොඩි (ඉඩ ඉතිරි)</option><option value="0">Original</option></select></div>
-        <div class="row"><input type="file" id="files" accept="image/*" multiple></div>
+        <label id="drop" for="files"><i>🖼️</i><b>Images ඇදල දාන්න, නැත්නම් click කරලා තෝරන්න</b><br><span class="mu">එකපාර ඕන තරම් තෝරන්න පුලුවන් · Ctrl+V වලින් paste කරන්නත් පුලුවන්</span></label>
+        <input type="file" id="files" accept="image/*" multiple hidden>
+        <div class="row"><button id="pasteImg">📋 Image Paste</button>
+          <select id="size" style="flex:1;width:auto"><option value="1600">සාමාන්‍ය size (නිර්දේශිතයි)</option><option value="1080">පොඩි (ඉඩ ඉතිරි)</option><option value="0">Original</option></select></div>
       </div>
-      <div id="queue"></div>
-      <div class="box" id="upbar" hidden>
-        <div class="mu" id="progress"></div>
+      <div id="queue" class="grid"></div>
+      <div class="box sticky" id="upbar" hidden>
+        <div class="mu" id="progress">Description පස්සේ දාන්නත් පුලුවන්.</div>
+        <div class="bar"><div id="fill"></div></div>
         <div class="row"><button class="pri" id="upload">Upload</button></div>
       </div>
-    </div>
 
-    <div data-pane="manage" hidden>
+      <h3 id="itemsTitle">🗂️ Upload කළ Items</h3>
       <div class="box">
         <select id="mcat"></select>
+        <div class="row"><label class="mu"><input type="checkbox" id="onlyEmpty"> Description නැති ඒවා විතරක්</label></div>
         <div class="row">
           <button class="bad" id="delOld">දින 7කට වඩා පරණ ඒවා මකන්න</button>
           <button class="bad" id="delAll">පේන ඔක්කොම මකන්න</button>
         </div>
       </div>
-      <div id="mlist"></div>
+      <div id="mlist" class="grid"></div>
+      <div class="box sticky" id="savebar" hidden><div class="row" style="margin:0"><button class="pri" id="saveAll"></button></div></div>
     </div>
 
     <div data-pane="cats" hidden>
@@ -160,6 +204,12 @@ async function getHead() {
   try { return (await gh("/git/ref/heads/" + BRANCH)).object.sha; }
   catch (e) { if (e.status === 404 || e.status === 409) return null; throw e; }
 }
+function number(d) {
+  const last = {};
+  for (const i of d.items) if (i.no) last[i.cat] = Math.max(last[i.cat] || 0, i.no);
+  for (const i of [...d.items].sort((a, b) => a.ts - b.ts)) if (!i.no) i.no = last[i.cat] = (last[i.cat] || 0) + 1;
+  return d;
+}
 async function readData(sha) {
   if (!sha) return { categories: [], items: [] };
   if (token) return gh("/contents/data.json?ref=" + sha, { accept: "application/vnd.github.raw+json" });
@@ -171,14 +221,14 @@ async function load() {
   if (!R.owner || !R.repo) return;
   try {
     headSha = await getHead();
-    data = await readData(headSha);
+    data = number(await readData(headSha));
   } catch (e) {
     // API limit එක ඉවර වුණොත් raw file එකෙන් කියවනවා (මිනිත්තු 5ක් පමණ පරණ විය හැක)
     try {
       headSha = null;
       const res = await fetch(rawUrl("data.json", BRANCH), { cache: "no-store" });
       if (!res.ok) throw e;
-      data = await res.json();
+      data = number(await res.json());
     } catch { toast("Data load වුණේ නෑ: " + e.message, 6000); }
   }
   render();
@@ -195,6 +245,7 @@ async function commit(message, change, files = [], removed = [], clean = false) 
     const parent = await getHead();
     const next = await readData(parent);
     change(next);
+    number(next);
     const tree = [...blobs,
       { path: "data.json", mode: "100644", type: "blob", content: JSON.stringify(next) },
       ...removed.map(path => ({ path, mode: "100644", type: "blob", sha: null }))];
@@ -298,7 +349,7 @@ function renderView() {
     };
     card.append(
       el("div", { className: "item" },
-        el("img", { src: rawUrl(i.img), loading: "lazy", alt: "" }),
+        el("div", { className: "thumb" }, el("img", { src: rawUrl(i.img), loading: "lazy", alt: "" }), el("span", { className: "no", textContent: i.no })),
         el("div", { className: "desc", textContent: i.desc })),
       el("div", { className: "row" }, btn("📋 Text", "text", "pri"), btn("🖼️ Image", "image", "pri")),
       el("div", { className: "row" }, btn("⬇️ Download", "download"), btn("📤 Share", "share"), mark));
@@ -333,54 +384,105 @@ function renderQueue() {
   $("#queue").replaceChildren(...queue.map((q, n) => {
     const sel = el("select"); fillSelect(sel, q.cat); q.cat = sel.value;
     sel.onchange = () => q.cat = sel.value;
-    const ta = el("textarea", { value: q.desc, placeholder: `${n + 1}. Description එක paste කරන්න` });
+    const ta = el("textarea", { value: q.desc, placeholder: "Description (පස්සේ දාන්නත් පුලුවන්)" });
     ta.oninput = () => q.desc = ta.value;
     const rm = el("button", { textContent: "✖ අයින් කරන්න", className: "bad" });
-    rm.onclick = () => { if (busy) return; queue.splice(n, 1); renderQueue(); };
+    rm.onclick = () => { if (busy) return; URL.revokeObjectURL(q.preview); queue.splice(n, 1); renderQueue(); };
     return el("div", { className: "box" },
       el("div", { className: "item" }, el("img", { src: q.preview, alt: "" }), ta),
       el("div", { className: "row" }, sel),
-      el("div", { className: "row" }, rm));
+      el("div", { className: "row" }, pasteButton(ta), rm));
   }));
   $("#upbar").hidden = !queue.length;
   $("#upload").textContent = `⬆️ ${queue.length}ක් Upload කරන්න`;
 }
-$("#files").onchange = e => {
-  if (!data.categories.length) { toast("මුලින්ම category එකක් හදන්න"); e.target.value = ""; return; }
-  for (const file of e.target.files)
+function pasteButton(ta) {
+  const b = el("button", { textContent: "📋 Text Paste" });
+  b.onclick = async () => {
+    try { ta.value = await navigator.clipboard.readText(); ta.dispatchEvent(new Event("input")); }
+    catch { ta.focus(); toast("කොටුව උඩ long-press කරලා Paste කරන්න"); }
+  };
+  return b;
+}
+function addFiles(list) {
+  const images = [...list].filter(f => f.type.startsWith("image/"));
+  if (!images.length) return toast("Image එකක් හම්බුණේ නෑ");
+  if (!data.categories.length) return toast("මුලින්ම category එකක් හදන්න");
+  for (const file of images)
     queue.push({ file, preview: URL.createObjectURL(file), desc: "", cat: $("#ucat").value });
-  e.target.value = "";
   renderQueue();
+  toast(`➕ Images ${images.length}ක් එකතු වුණා`);
+}
+$("#files").onchange = e => { addFiles(e.target.files); e.target.value = ""; };
+
+const canAdd = () => token && !$("#admin").hidden && !document.querySelector('[data-pane="up"]').hidden;
+document.addEventListener("paste", e => {
+  const files = [...((e.clipboardData || {}).files || [])];
+  if (!files.length || !canAdd()) return;   // text paste සාමාන්‍ය විදියට
+  e.preventDefault(); addFiles(files);
+});
+$("#pasteImg").onclick = async () => {
+  try {
+    const found = [];
+    for (const item of await navigator.clipboard.read()) {
+      const type = item.types.find(t => t.startsWith("image/"));
+      if (type) found.push(new File([await item.getType(type)], "paste", { type }));
+    }
+    addFiles(found);
+  } catch { toast("Paste කරන්න බැරි වුණා. Browser එකේ clipboard permission එක Allow කරන්න", 5000); }
 };
+const hasFiles = e => [...e.dataTransfer.types].includes("Files");
+window.addEventListener("dragover", e => {
+  if (!hasFiles(e)) return;
+  e.preventDefault(); if (canAdd()) document.body.classList.add("dragging");
+});
+window.addEventListener("dragleave", e => { if (!e.relatedTarget) document.body.classList.remove("dragging"); });
+window.addEventListener("drop", e => {
+  document.body.classList.remove("dragging");
+  if (!hasFiles(e)) return;
+  e.preventDefault(); if (canAdd()) addFiles(e.dataTransfer.files);
+});
+
+const thumbs = {};          // img path -> dashboard එකේ පෙන්වන URL
+let fresh = new Set();      // දැන් upload කරපු ඒවා
 $("#upload").onclick = async () => {
   if (busy || !queue.length) return;
-  if (queue.some(q => !q.desc.trim()) && !confirm("සමහර ඒවට description නෑ. එහෙමම upload කරන්නද?")) return;
   busy = true; $("#upload").disabled = true;
+  fresh = new Set();
+  const cats = new Set(queue.map(q => q.cat));
   try {
     // 10 බැගින් save කරනවා, මැදදී internet ගියත් කලින් ඒවා ඉතිරි වෙනවා
     const total = queue.length; let done = 0;
     while (queue.length) {
       const batch = queue.slice(0, 10), files = [], items = [];
       for (const q of batch) {
-        $("#progress").textContent = `Upload වෙනවා… ${done + files.length + 1} / ${total} (page එක close කරන්න එපා)`;
+        const at = done + files.length;
+        $("#progress").textContent = `Upload වෙනවා… ${at + 1} / ${total} (page එක close කරන්න එපා)`;
+        $("#fill").style.width = (at / total * 100) + "%";
         const p = await prepare(q.file, +$("#size").value);
         const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
         const path = `images/${id}.${p.ext}`;
         files.push({ path, base64: p.base64 });
         items.push({ id, cat: q.cat, desc: q.desc.trim(), img: path, ts: Date.now() });
       }
-      await commit(`add ${items.length}`, d => d.items.push(...items), files);
-      batch.forEach(q => URL.revokeObjectURL(q.preview));
+      await commit(`add ${items.length}`, d => d.items.push(...items.map(x => ({ ...x }))), files);
+      items.forEach((x, n) => { fresh.add(x.id); thumbs[x.img] = batch[n].preview; });
       queue = queue.slice(batch.length); done += batch.length;
+      $("#fill").style.width = (done / total * 100) + "%";
       renderQueue();
     }
-    toast("✅ ඔක්කොම upload වුණා", 4000);
+    toast("🎉 ඔක්කොම upload වුණා", 4000);
   } catch (e) { toast("❌ " + e.message + " — ඉතිරි ඒවා ආපහු Upload කරන්න", 8000); }
-  busy = false; $("#upload").disabled = false; $("#progress").textContent = "";
+  busy = false; $("#upload").disabled = false; $("#fill").style.width = "0";
+  $("#progress").textContent = "Description පස්සේ දාන්නත් පුලුවන්.";
+  $("#mcat").value = cats.size === 1 ? [...cats][0] : "";
+  $("#onlyEmpty").checked = false;
   render();
+  if (fresh.size) $("#itemsTitle").scrollIntoView({ behavior: "smooth" });
 };
 
-const shown = () => data.items.filter(i => !$("#mcat").value || i.cat === $("#mcat").value);
+const edits = {};           // id -> save නොකළ description
+const shown = () => data.items.filter(i => (!$("#mcat").value || i.cat === $("#mcat").value) && (!$("#onlyEmpty").checked || !i.desc));
 async function run(job, okMsg) {
   if (busy) return toast("තව වැඩක් වෙනවා, පොඩ්ඩක් ඉන්න");
   busy = true; toast("Save වෙනවා…", 60000);
@@ -396,19 +498,59 @@ function remove(items, question) {
 $("#delOld").onclick = () => remove(shown().filter(i => i.ts < Date.now() - 7 * 864e5));
 $("#delAll").onclick = () => remove(shown());
 
+function saveBar() {
+  const n = Object.keys(edits).length;
+  $("#savebar").hidden = !n;
+  $("#saveAll").textContent = `💾 Description ${n}ක් Save කරන්න`;
+}
+$("#saveAll").onclick = () => {
+  const changes = { ...edits };
+  run(async () => {
+    await commit("edit descriptions", d => d.items.forEach(x => { if (x.id in changes) x.desc = changes[x.id].trim(); }));
+    for (const id in changes) if (edits[id] === changes[id]) delete edits[id];
+  }, "✅ Save වුණා");
+};
 function renderManage() {
   fillSelect($("#mcat"), $("#mcat").value, "සියලු category");
-  $("#mlist").replaceChildren(...shown().sort((a, b) => b.ts - a.ts).map(i => {
-    const ta = el("textarea", { value: i.desc });
-    const save = el("button", { textContent: "💾 Save" });
-    save.onclick = () => run(() => commit("edit", d => d.items.forEach(x => { if (x.id === i.id) x.desc = ta.value.trim(); })), "✅ Save වුණා");
+  const list = shown().sort((a, b) => b.ts - a.ts);
+  $("#mlist").replaceChildren(...list.map((i, k) => {
+    const ta = el("textarea", { value: edits[i.id] ?? i.desc, placeholder: "මෙතන description එක දාන්න" });
+    const card = el("div", { className: "box" + (i.id in edits ? " dirty" : fresh.has(i.id) ? " new" : "") });
+    card.style.animationDelay = Math.min(k, 12) * 40 + "ms";
+    ta.oninput = () => {
+      if (ta.value === i.desc) delete edits[i.id]; else edits[i.id] = ta.value;
+      card.classList.toggle("dirty", i.id in edits); saveBar();
+    };
     const del = el("button", { textContent: "🗑️ මකන්න", className: "bad" });
     del.onclick = () => remove([i]);
-    return el("div", { className: "box" },
-      el("div", { className: "item" }, el("img", { src: rawUrl(i.img), loading: "lazy", alt: "" }), ta),
+    const src = thumbs[i.img] ||= rawUrl(i.img);
+    card.append(
+      el("div", { className: "item" },
+        el("div", { className: "thumb" }, el("img", { src, loading: "lazy", alt: "" }), el("span", { className: "no", textContent: i.no })), ta),
       el("div", { className: "mu", textContent: `${catName(i.cat)} · ${new Date(i.ts).toLocaleString()}` }),
-      el("div", { className: "row" }, save, del));
+      el("div", { className: "row" }, pasteButton(ta), del));
+    return card;
   }));
+  if (!list.length) $("#mlist").append(el("div", { className: "box mu", textContent: "Items නෑ." }));
+  for (const id in edits) if (!data.items.some(i => i.id === id)) delete edits[id];
+  saveBar();
+}
+function countUp(node, to) {
+  const from = +node.textContent || 0, start = performance.now();
+  if (from === to) return;
+  const step = now => {
+    const k = Math.min(1, (now - start) / 600);
+    node.textContent = Math.round(from + (to - from) * k);
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+function renderStats() {
+  const today = new Date().setHours(0, 0, 0, 0);
+  countUp($("#sAll"), data.items.length);
+  countUp($("#sToday"), data.items.filter(i => i.ts >= today).length);
+  countUp($("#sEmpty"), data.items.filter(i => !i.desc).length);
+  countUp($("#sCats"), data.categories.length);
 }
 
 function renderCats() {
@@ -446,11 +588,12 @@ $("#addcat").onclick = () => {
 /* ---------- navigation ---------- */
 function render() {
   renderView();
+  document.body.classList.toggle("adm", !$("#admin").hidden);
   $("#login").hidden = !!token;
   $("#dash").hidden = !token;
   if (token) {
     fillSelect($("#ucat"), $("#ucat").value);
-    renderQueue(); renderManage(); renderCats();
+    renderQueue(); renderManage(); renderCats(); renderStats();
   }
 }
 $("#connect").onclick = async () => {
@@ -480,10 +623,11 @@ document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => {
 document.querySelector('[data-tab="up"]').classList.add("pri");
 $("#vcat").onchange = e => { myCat = e.target.value; store.set("cat", myCat); renderView(); };
 $("#mcat").onchange = renderManage;
+$("#onlyEmpty").onchange = renderManage;
 $("#hideUsed").checked = store.get("hide", false);
 $("#hideUsed").onchange = e => { store.set("hide", e.target.checked); renderView(); };
 $("#refresh").onclick = () => load().then(() => toast("🔄 Update වුණා"));
-window.onbeforeunload = () => (queue.length || busy) ? true : undefined;
+window.onbeforeunload = () => (queue.length || busy || Object.keys(edits).length) ? true : undefined;
 
 if (myCat) store.set("cat", myCat);
 $("#owner").value = R.owner; $("#repo").value = R.repo;
